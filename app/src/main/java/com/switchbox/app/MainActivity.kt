@@ -45,18 +45,29 @@ private val SUPPORTED_GAME_EXTENSIONS = setOf("xci", "nsp", "nca", "nro")
 
 data class GameItem(val uri: Uri, val name: String)
 
-/** Launch a selected content URI through Eden's ACTION_VIEW handler. */
+/** Launch a selected SAF content URI using the same ACTION_VIEW contract as Eden. */
 private fun launchGameInEden(context: Context, uri: Uri) {
+    // Eden's Android manifest handles ACTION_VIEW for content:// URIs.
+    // Do not force a generic MIME type: it can prevent the intent filter matching.
     val intent = Intent(Intent.ACTION_VIEW).apply {
-        setDataAndType(uri, "application/octet-stream")
+        data = uri
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        clipData = android.content.ClipData.newUri(
+            context.contentResolver, "SwitchBox game file", uri
+        )
     }
     try {
         context.startActivity(intent)
     } catch (_: ActivityNotFoundException) {
         Toast.makeText(
             context,
-            "Eden was not found. Install Eden SX2A to launch games from SwitchBox.",
+            "Eden SX2A is not installed or cannot open this file. Install Eden SX2A first.",
+            Toast.LENGTH_LONG
+        ).show()
+    } catch (_: SecurityException) {
+        Toast.makeText(
+            context,
+            "SwitchBox could not grant Eden access to this file. Remove it and add it again.",
             Toast.LENGTH_LONG
         ).show()
     }
