@@ -47,6 +47,13 @@ jobs:
         uses: actions/checkout@v4
         with:
           submodules: recursive
+      - name: Verify pinned Eden Android source checkout
+        run: |
+          git submodule status eden
+          test -f eden/src/android/gradlew
+          test -f eden/src/android/app/build.gradle.kts
+          test -f integration/eden-patches/SwitchBoxHomeActivity.kt
+          git -C eden log -1 --format='Eden source commit: %H'
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
