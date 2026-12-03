@@ -32,11 +32,16 @@ jobs:
         with:
           name: SwitchBox-library-preview
           path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
 
   build-merged-eden:
     name: Build SwitchBox with embedded Eden engine
-    runs-on: ubuntu-latest
-    timeout-minutes: 120
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
     steps:
       - name: Checkout SwitchBox and pinned Eden source
         uses: actions/checkout@v4
@@ -47,9 +52,12 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Install Android build dependencies
+      - name: Configure Android SDK and install build dependencies
         run: |
-          sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          test -x "$SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses >/dev/null
+          "$SDKMANAGER" --install "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
       - name: Apply SwitchBox launcher to Eden
@@ -67,3 +75,4 @@ jobs:
           name: SwitchBox-Eden-merged-arm64-debug
           path: eden/src/android/app/build/outputs/apk/mainline/debug/app-mainline-debug.apk
           if-no-files-found: error
+          retention-days: 14
