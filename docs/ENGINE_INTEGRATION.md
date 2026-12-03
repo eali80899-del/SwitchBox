@@ -1,47 +1,47 @@
-# Eden SX2A engine integration assessment
+# SwitchBox + Eden engine integration
 
-## Candidate source
+## Pinned upstream source
 
-- Repository: https://github.com/krawattenmanni/Eden-sx2a-dev
-- Audited branch: `2ndAdjustmentVulkanV3-STOP_FORCE_PUSHING_CAMILLE`
-- Audited commit: `0f216cfe66d4500dfc67b45051f603c7f9ea7898` (2026-11-01)
-- Declared license: GPL-3.0-or-later
-- The upstream README describes Eden as a C++ Nintendo Switch 1 emulator derived from yuzu and Sudachi.
-- The upstream tree includes a native Android application under `src/android` and CMake-based native code.
+- Upstream: https://github.com/krawattenmanni/Eden-sx2a-dev
+- Pinned revision: `0f216cfe66d4500dfc67b45051f603c7f9ea7898`
+- Integrated as the `eden` Git submodule; `.gitmodules` records the upstream URL.
+- Upstream license: GPL-3.0-or-later, with inherited yuzu/Citra notices in portions of the source.
 
-## Current SwitchBox state
+The submodule pin is intentional: builds must not silently track a moving upstream branch.
 
-SwitchBox is currently a Kotlin/Jetpack Compose library shell. It can select game files and user-provided cover images, but it has no emulator runtime. The current app uses package `com.switchbox.app`.
+## What is now wired
 
-## Integration approach
+1. The full Eden source tree is referenced in this repository as a pinned Git submodule.
+2. `integration/eden-patches/SwitchBoxHomeActivity.kt` provides a SwitchBox-branded Android launcher screen inside Eden's own Android application.
+3. `scripts/prepare-eden-switchbox.py` applies the launcher patch to the checked-out Eden source at build time. It changes the mainline app ID to `com.switchbox.app`, changes the app label to SwitchBox, and registers the SwitchBox home activity as the launcher.
+4. The SwitchBox home screen opens a user-selected document using Eden's internal `EmulationActivity` with the URI grant and MIME type expected by Eden's manifest.
+5. The `build-merged-eden` GitHub Actions job builds Eden's actual Android application and native CMake/JNI engine for `arm64-v8a`, then uploads a merged debug APK artifact if the build succeeds.
 
-Do not copy only a random native library into the existing app. Eden's Android app and native build are a coordinated project with Gradle, CMake, NDK, JNI, graphics, input, and resource dependencies.
+This is a genuine in-app engine integration path: the APK is built from Eden's Android application and native runtime, with the SwitchBox launcher patched into it. It is not the earlier external-app handoff approach.
 
-1. Initial audit is pinned to `0f216cfe66d4500dfc67b45051f603c7f9ea7898`; review the commit and its submodules/dependencies again before any source import. Do not build from a moving branch.
-2. Preserve GPL-3.0-or-later notices and all applicable third-party notices. Before distributing a combined modified build, publish the corresponding complete source and build instructions as required by the applicable licenses.
-3. Build the upstream Android app unchanged first, for `arm64-v8a`, using its documented Android build process. This establishes a known-good baseline.
-4. Map the existing SwitchBox library's selected document URIs to the emulator's supported game-launch/document-provider interface. Keep user-selected storage access; do not add firmware, keys, or game files to the repository.
-5. Only after the baseline works, decide whether to rebrand/adapt Eden's Android frontend or embed its native runtime behind a maintained integration layer. Avoid duplicating the emulator's settings, drivers, input, and lifecycle systems unnecessarily.
-6. Build and test on a real ARM64 Android device. A successful Gradle build alone is not proof that games run.
+## Current limitations
 
-## Automated baseline build
+- The first integrated launcher is deliberately small: it selects a game file and starts Eden's emulation activity. The richer SwitchBox library UI (saved game tiles, cover art, settings) still needs to be ported into Eden's app shell.
+- A successful CI build proves compilation and packaging only. It does not prove that a particular game boots or performs well on a physical device.
+- Initial build target is ARM64 only.
+- No game files, firmware, title keys, or proprietary content are included. Users must provide content they are authorized to use.
+- No Release is created automatically. The workflow uploads a debug artifact for testing only.
 
-The workflow at `.github/workflows/eden-baseline.yml` is configured to run automatically whenever this integration branch receives a commit. The SDK setup installs `platform-tools` only; the obsolete SDK `tools` package is intentionally excluded. It checks out the pinned Eden source and attempts the documented Android build, then uploads an APK artifact if one is produced. A workflow run is not considered successful until GitHub Actions reports completion and the artifact is verified.
+## Build and verification
 
-## First launch bridge (implemented, pending build/device verification)
+The workflow `.github/workflows/android.yml` has two separate jobs:
+- `build-library-preview`: builds the original lightweight SwitchBox library prototype.
+- `build-merged-eden`: checks out the pinned Eden submodule, applies the integration patch, builds `:app:assembleMainlineDebug` from `eden/src/android`, and uploads `SwitchBox-Eden-merged-arm64-debug`.
 
-The SwitchBox game card now sends the selected document URI to Android using `ACTION_VIEW`, MIME type `application/octet-stream`, and `FLAG_GRANT_READ_URI_PERMISSION`. The pinned Eden manifest declares an exported `EmulationActivity` with a matching `content://` + `application/octet-stream` intent filter. This provides a low-risk handoff without copying Eden's native library or pretending that the emulator is embedded.
+The merged APK is considered available only after GitHub Actions reports the job as successful and the artifact exists. It still requires installation and real-device testing.
 
-Limitations:
-- Eden SX2A must be installed separately.
-- Android must resolve the handoff to a compatible Eden build.
-- The launch handoff still needs a successful SwitchBox APK build and on-device test.
-- This is external-app launching, not an in-process engine integration.
+## License and source obligations
 
-## Current status
+Eden is GPL-3.0-or-later. Keep all upstream copyright and license notices intact. If distributing a combined modified APK, provide the corresponding complete source, integration patches, build instructions, and applicable third-party notices in accordance with the licenses. Do not remove or replace upstream attribution.
 
-The library-to-Eden launch bridge has been implemented in the SwitchBox UI and pushed to `integration/eden-sx2a-audit`. Android CI is building the debug APK. No Eden source code or binaries have been copied into SwitchBox, and game playback from the integrated app is not yet verified. The next milestone is a successful APK build plus a real-device launch test; embedding the Eden runtime remains a separate, larger task.
+## Next milestones
 
-## Device target
-
-Initial target: Android ARM64 (`arm64-v8a`). The user's Galaxy S25 Ultra is the intended test device, but compatibility and performance must be verified with lawful user-provided test data.
+1. Confirm the merged Android build completes.
+2. Install the debug APK on an ARM64 Android device and test file selection, URI access, and emulator startup.
+3. Port the full SwitchBox game library and cover-art UI into the Eden application shell.
+4. Test a lawfully obtained homebrew or other authorized test title before making broader compatibility claims.
