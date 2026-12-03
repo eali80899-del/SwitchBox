@@ -28,9 +28,19 @@ Do not copy only a random native library into the existing app. Eden's Android a
 
 The workflow at `.github/workflows/eden-baseline.yml` is configured to run automatically whenever this integration branch receives a commit. The SDK setup installs `platform-tools` only; the obsolete SDK `tools` package is intentionally excluded. It checks out the pinned Eden source and attempts the documented Android build, then uploads an APK artifact if one is produced. A workflow run is not considered successful until GitHub Actions reports completion and the artifact is verified.
 
+## First launch bridge (implemented, pending build/device verification)
+
+The SwitchBox game card now sends the selected document URI to Android using `ACTION_VIEW`, MIME type `application/octet-stream`, and `FLAG_GRANT_READ_URI_PERMISSION`. The pinned Eden manifest declares an exported `EmulationActivity` with a matching `content://` + `application/octet-stream` intent filter. This provides a low-risk handoff without copying Eden's native library or pretending that the emulator is embedded.
+
+Limitations:
+- Eden SX2A must be installed separately.
+- Android must resolve the handoff to a compatible Eden build.
+- The launch handoff still needs a successful SwitchBox APK build and on-device test.
+- This is external-app launching, not an in-process engine integration.
+
 ## Current status
 
-Assessment and automated build setup only. No Eden source code or binaries have been copied into SwitchBox yet, and no game playback is claimed. The current SwitchBox APK remains a library prototype until a verified runtime integration is completed.
+The library-to-Eden launch bridge has been implemented in the SwitchBox UI and pushed to `integration/eden-sx2a-audit`. Android CI is building the debug APK. No Eden source code or binaries have been copied into SwitchBox, and game playback from the integrated app is not yet verified. The next milestone is a successful APK build plus a real-device launch test; embedding the Eden runtime remains a separate, larger task.
 
 ## Device target
 
