@@ -1,0 +1,69 @@
+name: Eden SX2A Android baseline
+
+on:
+  push:
+    branches:
+      - integration/eden-sx2a-audit
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-eden-arm64:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - name: Checkout SwitchBox integration branch
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Checkout pinned Eden source
+        uses: actions/checkout@v4
+        with:
+          repository: krawattenmanni/Eden-sx2a-dev
+          ref: 0f216cfe66d4500dfc67b45051f603c7f9ea7898
+          path: eden-source
+          fetch-depth: 1
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android build dependencies
+        run: |
+          sdkmanager "cmake;3.31.5" "ndk;28.2.13676358" "platforms;android-36"
+          sudo apt-get update
+          sudo apt-get install -y glslang-tools ccache
+
+      - name: Cache Gradle and CCache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.cache/ccache
+          key: eden-android-${{ hashFiles('eden-source/src/android/**/*.kts', 'eden-source/cpmfile.json') }}
+          restore-keys: |
+            eden-android-
+
+      - name: Build Eden Android APK
+        working-directory: eden-source
+        env:
+          CCACHE: "true"
+        run: |
+          sh .ci/android/build.sh -t standard -b RelWithDebInfo
+
+      - name: Upload baseline APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Eden-SX2A-arm64-baseline
+          path: eden-source/artifacts/*.apk
+          if-no-files-found: error
+          retention-days: 14
