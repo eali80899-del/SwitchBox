@@ -8,11 +8,14 @@ on:
   workflow_dispatch:
 
 jobs:
-  build:
+  build-library-preview:
+    name: Build SwitchBox library preview
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          submodules: recursive
       - name: Set up JDK
         uses: actions/setup-java@v4
         with:
@@ -27,5 +30,42 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: SwitchBox-debug
+          name: SwitchBox-library-preview
           path: app/build/outputs/apk/debug/app-debug.apk
+
+  build-merged-eden:
+    name: Build SwitchBox with embedded Eden engine
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Checkout SwitchBox and pinned Eden source
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+      - name: Install Android build dependencies
+        run: |
+          sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+      - name: Apply SwitchBox launcher to Eden
+        run: python3 scripts/prepare-eden-switchbox.py
+      - name: Build merged SwitchBox APK (ARM64)
+        working-directory: eden/src/android
+        env:
+          GRADLE_OPTS: "-Xmx6g -XX:MaxMetaspaceSize=1g"
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon --stacktrace :app:assembleMainlineDebug
+      - name: Upload merged APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: SwitchBox-Eden-merged-arm64-debug
+          path: eden/src/android/app/build/outputs/apk/mainline/debug/app-mainline-debug.apk
+          if-no-files-found: error
