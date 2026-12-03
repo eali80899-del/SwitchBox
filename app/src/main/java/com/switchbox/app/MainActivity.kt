@@ -41,6 +41,7 @@ private val Panel = Color(0xFF10264A)
 private val Cyan = Color(0xFF55D8ED)
 private const val PREFS = "switchbox_library"
 private const val GAMES = "game_uris"
+private val SUPPORTED_GAME_EXTENSIONS = setOf("xci", "nsp", "nca", "nro")
 
 data class GameItem(val uri: Uri, val name: String)
 
@@ -102,6 +103,16 @@ fun SwitchBoxApp() {
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
         if (uri != null && games.none { it.uri == uri }) {
+            val fileName = displayName(context, uri)
+            val extension = fileName.substringAfterLast('.', "").lowercase()
+            if (extension !in SUPPORTED_GAME_EXTENSIONS) {
+                Toast.makeText(
+                    context,
+                    "Unsupported file. Choose XCI, NSP, NCA, or NRO.",
+                    Toast.LENGTH_LONG
+                ).show()
+                return@rememberLauncherForActivityResult
+            }
             runCatching {
                 context.contentResolver.takePersistableUriPermission(
                     uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
