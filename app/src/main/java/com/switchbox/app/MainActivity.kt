@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.os.Bundle
 import android.provider.OpenableColumns
+import android.graphics.BitmapFactory
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -24,6 +25,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -58,6 +60,8 @@ fun SwitchBoxApp() {
     val context = androidx.compose.ui.platform.LocalContext.current
     var selectedTab by remember { mutableIntStateOf(0) }
     val games = remember { mutableStateListOf<GameItem>() }
+    val covers = remember { mutableStateMapOf<String, Uri>() }
+    var pendingCoverFor by remember { mutableStateOf<Uri?>(null) }
 
     LaunchedEffect(Unit) {
         val saved = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -68,6 +72,9 @@ fun SwitchBoxApp() {
                 games.add(GameItem(uri, displayName(context, uri)))
             }
         }
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).all
+            .filterKeys { it.startsWith("cover_") }
+            .forEach { (key, value) -> runCatching { covers[key.removePrefix("cover_")] = Uri.parse(value as String) } }
     }
 
     val gamePicker = rememberLauncherForActivityResult(
@@ -83,6 +90,19 @@ fun SwitchBoxApp() {
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
                 .edit().putStringSet(GAMES, games.map { it.uri.toString() }.toSet()).apply()
         }
+    }
+
+    val coverPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        val gameUri = pendingCoverFor
+        if (uri != null && gameUri != null) {
+            runCatching { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            covers[gameUri.toString()] = uri
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .putString("cover_${gameUri}", uri.toString()).apply()
+        }
+        pendingCoverFor = null
     }
 
     MaterialTheme(
@@ -168,23 +188,52 @@ fun SwitchBoxApp() {
                     } else {
                         LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             items(games, key = { it.uri.toString() }) { game ->
+                                val coverUri = covers[game.uri.toString()]
+                                val coverBitmap = remember(coverUri) {
+                                    coverUri?.let { imageUri ->
+                                        runCatching {
+                                            context.contentResolver.openInputStream(imageUri)?.use {
+                                                BitmapFactory.decodeStream(it)?.asImageBitmap()
+                                            }
+                                        }.getOrNull()
+                                    }
+                                }
                                 Card(
                                     colors = CardDefaults.cardColors(containerColor = Panel),
                                     shape = RoundedCornerShape(16.dp),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
-                                    Row(Modifier.fillMaxWidth().padding(14.dp),
+                                    Row(Modifier.fillMaxWidth().padding(12.dp),
                                         verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(Icons.Default.Gamepad, contentDescription = null,
-                                            tint = Cyan, modifier = Modifier.size(28.dp))
+                                        if (coverBitmap != null) {
+                                            Image(bitmap = coverBitmap, contentDescription = "Cover for ${game.name}",
+                                                modifier = Modifier.size(width = 58.dp, height = 76.dp))
+                                        } else {
+                                            Box(Modifier.size(width = 58.dp, height = 76.dp)
+                                                .background(Color(0xFF1B3A68), RoundedCornerShape(10.dp)),
+                                                contentAlignment = Alignment.Center) {
+                                                Icon(Icons.Default.Gamepad, contentDescription = null,
+                                                    tint = Cyan, modifier = Modifier.size(30.dp))
+                                            }
+                                        }
                                         Spacer(Modifier.width(12.dp))
-                                        Text(game.name, modifier = Modifier.weight(1f),
-                                            fontWeight = FontWeight.Medium, maxLines = 2)
+                                        Column(Modifier.weight(1f)) {
+                                            Text(game.name, fontWeight = FontWeight.Medium, maxLines = 2)
+                                            Text(if (coverUri == null) "No cover image" else "Cover added",
+                                                color = Color(0xFF9CB2D2), fontSize = 11.sp)
+                                            TextButton(onClick = {
+                                                pendingCoverFor = game.uri
+                                                coverPicker.launch(arrayOf("image/*"))
+                                            }, contentPadding = PaddingValues(0.dp)) {
+                                                Text("Choose cover")
+                                            }
+                                        }
                                         IconButton(onClick = {
                                             games.remove(game)
+                                            covers.remove(game.uri.toString())
                                             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                                                .edit().putStringSet(GAMES,
-                                                    games.map { it.uri.toString() }.toSet()).apply()
+                                                .edit().putStringSet(GAMES, games.map { it.uri.toString() }.toSet())
+                                                .remove("cover_${game.uri}").apply()
                                             runCatching {
                                                 context.contentResolver.releasePersistableUriPermission(
                                                     game.uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
