@@ -1,6 +1,9 @@
 package com.switchbox.app
 
 import android.content.Context
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.widget.Toast
 import android.net.Uri
 import android.os.Bundle
 import android.provider.OpenableColumns
@@ -10,6 +13,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -39,6 +43,23 @@ private const val PREFS = "switchbox_library"
 private const val GAMES = "game_uris"
 
 data class GameItem(val uri: Uri, val name: String)
+
+/** Launch a selected content URI through Eden's ACTION_VIEW handler. */
+private fun launchGameInEden(context: Context, uri: Uri) {
+    val intent = Intent(Intent.ACTION_VIEW).apply {
+        setDataAndType(uri, "application/octet-stream")
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    try {
+        context.startActivity(intent)
+    } catch (_: ActivityNotFoundException) {
+        Toast.makeText(
+            context,
+            "Eden was not found. Install Eden SX2A to launch games from SwitchBox.",
+            Toast.LENGTH_LONG
+        ).show()
+    }
+}
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -201,7 +222,9 @@ fun SwitchBoxApp() {
                                 Card(
                                     colors = CardDefaults.cardColors(containerColor = Panel),
                                     shape = RoundedCornerShape(16.dp),
-                                    modifier = Modifier.fillMaxWidth()
+                                    modifier = Modifier.fillMaxWidth().clickable {
+                                        launchGameInEden(context, game.uri)
+                                    }
                                 ) {
                                     Row(Modifier.fillMaxWidth().padding(12.dp),
                                         verticalAlignment = Alignment.CenterVertically) {
@@ -219,7 +242,7 @@ fun SwitchBoxApp() {
                                         Spacer(Modifier.width(12.dp))
                                         Column(Modifier.weight(1f)) {
                                             Text(game.name, fontWeight = FontWeight.Medium, maxLines = 2)
-                                            Text(if (coverUri == null) "No cover image" else "Cover added",
+                                            Text("Tap to launch with Eden",
                                                 color = Color(0xFF9CB2D2), fontSize = 11.sp)
                                             TextButton(onClick = {
                                                 pendingCoverFor = game.uri
@@ -249,7 +272,7 @@ fun SwitchBoxApp() {
                         }
                     }
                     Spacer(Modifier.height(12.dp))
-                    Text("Files are added to your library only. Game emulation is not available yet.",
+                    Text("Tap a game to open it in Eden SX2A. Eden must be installed separately.",
                         color = Color(0xFF8298BA), fontSize = 11.sp)
                 } else {
                     Text("Settings", fontSize = 29.sp, fontWeight = FontWeight.Bold)
@@ -258,10 +281,10 @@ fun SwitchBoxApp() {
                     Text("English / العربية", color = Color(0xFFB4C4DF))
                     Spacer(Modifier.height(20.dp))
                     Text("About SwitchBox", color = Cyan, fontWeight = FontWeight.Bold)
-                    Text("An independent Android emulator research project. This version organizes selected game files; it does not run them yet.",
+                    Text("An independent Android game library with an Eden SX2A launch bridge. The emulator engine is provided by the separately installed Eden app.",
                         color = Color(0xFFB4C4DF))
                     Spacer(Modifier.height(16.dp))
-                    Text("Version 0.2.0 · Library import preview",
+                    Text("Version 0.3.0 · Eden launch bridge preview",
                         color = Color(0xFF8298BA), fontSize = 12.sp)
                 }
             }
