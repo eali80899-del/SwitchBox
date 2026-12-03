@@ -22,6 +22,9 @@ import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import org.yuzu.yuzu_emu.activities.EmulationActivity
+import org.yuzu.yuzu_emu.features.settings.model.Settings
+import org.yuzu.yuzu_emu.features.settings.ui.SettingsActivity
+import org.yuzu.yuzu_emu.model.Game
 import org.yuzu.yuzu_emu.utils.ThemeHelper
 
 /** SwitchBox game library hosted inside Eden's Android app and using Eden's native runtime. */
@@ -104,6 +107,24 @@ class SwitchBoxHomeActivity : AppCompatActivity() {
             setOnClickListener { gamePicker.launch(arrayOf("*/*")) }
         }
         root.addView(addButton, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(54)))
+
+        val graphicsButton = Button(this).apply {
+            text = "Graphics & GPU settings  •  إعدادات الرسوميات"
+            textSize = 13f
+            setOnClickListener { openSettings(Settings.MenuTag.SECTION_RENDERER) }
+        }
+        root.addView(graphicsButton, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply {
+            topMargin = dp(8)
+        })
+
+        val controlsButton = Button(this).apply {
+            text = "Controller settings  •  إعدادات التحكم"
+            textSize = 13f
+            setOnClickListener { openSettings(Settings.MenuTag.SECTION_INPUT) }
+        }
+        root.addView(controlsButton, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply {
+            topMargin = dp(4)
+        })
 
         countLabel = TextView(this).apply {
             textSize = 12f
@@ -243,6 +264,14 @@ class SwitchBoxHomeActivity : AppCompatActivity() {
         } catch (error: Exception) {
             Toast.makeText(this, "Could not start emulator / تعذر تشغيل المحاكي: ${error.localizedMessage ?: "unknown"}", Toast.LENGTH_LONG).show()
         }
+    }
+
+    private fun openSettings(menuTag: Settings.MenuTag) {
+        val settingsIntent = Intent(this, SettingsActivity::class.java).apply {
+            putExtra("menuTag", menuTag)
+            putExtra("game", null as Game?)
+        }
+        startActivity(settingsIntent)
     }
 
     private fun displayName(uri: Uri): String {
