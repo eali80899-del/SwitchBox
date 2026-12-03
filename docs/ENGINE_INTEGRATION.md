@@ -24,9 +24,13 @@ Do not copy only a random native library into the existing app. Eden's Android a
 5. Only after the baseline works, decide whether to rebrand/adapt Eden's Android frontend or embed its native runtime behind a maintained integration layer. Avoid duplicating the emulator's settings, drivers, input, and lifecycle systems unnecessarily.
 6. Build and test on a real ARM64 Android device. A successful Gradle build alone is not proof that games run.
 
+## Automated baseline build
+
+The workflow at `.github/workflows/eden-baseline.yml` is configured to run automatically whenever this integration branch receives a commit. It checks out the pinned Eden source and attempts the documented Android build, then uploads an APK artifact if one is produced. A workflow run is not considered successful until GitHub Actions reports completion and the artifact is verified.
+
 ## Current status
 
-Assessment only. No Eden source code or binaries have been copied into SwitchBox yet, and no game playback is claimed. The current SwitchBox APK remains a library prototype until a verified runtime integration is completed.
+Assessment and automated build setup only. No Eden source code or binaries have been copied into SwitchBox yet, and no game playback is claimed. The current SwitchBox APK remains a library prototype until a verified runtime integration is completed.
 
 ## Device target
 
