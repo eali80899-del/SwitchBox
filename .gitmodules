@@ -1,0 +1,3 @@
+[submodule "eden"]
+	path = eden
+	url = https://github.com/krawattenmanni/Eden-sx2a-dev.git
