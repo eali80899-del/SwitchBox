@@ -26,7 +26,7 @@ Do not copy only a random native library into the existing app. Eden's Android a
 
 ## Automated baseline build
 
-The workflow at `.github/workflows/eden-baseline.yml` is configured to run automatically whenever this integration branch receives a commit. It checks out the pinned Eden source and attempts the documented Android build, then uploads an APK artifact if one is produced. A workflow run is not considered successful until GitHub Actions reports completion and the artifact is verified.
+The workflow at `.github/workflows/eden-baseline.yml` is configured to run automatically whenever this integration branch receives a commit. The SDK setup installs `platform-tools` only; the obsolete SDK `tools` package is intentionally excluded. It checks out the pinned Eden source and attempts the documented Android build, then uploads an APK artifact if one is produced. A workflow run is not considered successful until GitHub Actions reports completion and the artifact is verified.
 
 ## Current status
 
