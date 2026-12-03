@@ -54,6 +54,9 @@ jobs:
           java-version: '17'
       - name: Configure Android SDK and install build dependencies
         run: |
+          sudo apt-get update
+          sudo apt-get install -y glslang-tools
+          command -v glslangValidator
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           test -x "$SDKMANAGER"
           yes | "$SDKMANAGER" --licenses >/dev/null
