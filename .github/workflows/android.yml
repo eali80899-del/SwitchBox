@@ -2,7 +2,7 @@ name: Android CI
 
 on:
   push:
-    branches: [ "main", "integration/eden-sx2a-audit" ]
+    branches: [ "main", "integration/eden-sx2a-audit", "fix/merge-handoff" ]
   pull_request:
     branches: [ "main" ]
   workflow_dispatch:
@@ -43,13 +43,22 @@ jobs:
       ANDROID_HOME: /usr/local/lib/android/sdk
       ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
     steps:
-      - name: Checkout SwitchBox and pinned Eden source
+      - name: Checkout SwitchBox
+        uses: actions/checkout@v4
+
+      # The repository tracks Eden as a submodule. Check out the pinned upstream
+      # source explicitly so the engine checkout is reproducible on this branch.
+      - name: Checkout pinned Eden source
         uses: actions/checkout@v4
         with:
-          submodules: recursive
+          repository: krawattenmanni/Eden-sx2a-dev
+          ref: 0f216cfe66d4500dfc67b45051f603c7f9ea7898
+          path: eden
+          fetch-depth: 1
+
       - name: Verify pinned Eden Android source checkout
         run: |
-          git submodule status eden
+          test "$(git -C eden rev-parse HEAD)" = "0f216cfe66d4500dfc67b45051f603c7f9ea7898"
           test -f eden/src/android/gradlew
           test -f eden/src/android/app/build.gradle.kts
           test -f integration/eden-patches/SwitchBoxHomeActivity.kt
@@ -70,6 +79,8 @@ jobs:
           "$SDKMANAGER" --install "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
+      - name: Unit-test launcher manifest patch
+        run: python3 -m unittest discover -s tests -v
       - name: Apply SwitchBox launcher to Eden
         run: python3 scripts/prepare-eden-switchbox.py
       - name: Build merged SwitchBox APK (ARM64)
@@ -79,6 +90,8 @@ jobs:
         run: |
           chmod +x ./gradlew
           ./gradlew --no-daemon --stacktrace :app:assembleMainlineDebug
+      - name: Verify merged APK
+        run: python3 scripts/verify_apk.py eden/src/android/app/build/outputs/apk/mainline/debug/app-mainline-debug.apk --package com.switchbox.app.debug --apksigner "$ANDROID_HOME/build-tools/36.0.0/apksigner"
       - name: Upload merged APK
         uses: actions/upload-artifact@v4
         with:
